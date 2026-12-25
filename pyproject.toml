@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vibe-check"
-version = "0.2.0"
+version = "0.2.1"
 description = "Find the mistakes AI-built apps ship with most, before a stranger does"
 readme = "README.md"
 license = "MIT"
