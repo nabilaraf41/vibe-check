@@ -224,7 +224,7 @@ def check_js(path, text, login_elsewhere):
         # ${TABLE} in capitals is a constant, not something a user typed
         if unsafe_sql(re.sub(r"\$\{\s*[A-Z][A-Z0-9_]*\s*\}", "X", m[1]).replace("${", HOLE)):
             yield line, "sql-injection"
-    for line, m in each(r"""(?i)(?:password|passcode|passwd)(?:\.value)?\s*={2,3}\s*(["'])((?:(?!\1).){3,})\1""", code):
+    for line, m in each(r"""(?i)(?:(?:password|passcode|passwd)(?:\.value)?|(?:password|passcode|passwd|\b(?:pw|pwd|pass|pin))(?:["']\))?\.value(?:\.trim\(\))?)\s*={2,3}\s*(["'])((?:(?!\1).){3,})\1""", code):
         if m[2].lower() not in ("undefined", "string", "password", "null", "true", "false"):
             yield line, "password-in-code"
     if not re.search(r"\bverify\w*\(", code):

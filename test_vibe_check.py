@@ -66,8 +66,11 @@ CASES = {
         [("src/a.js", f"const key = '{token('anon')}'")]),
     "password-in-code": (
         [("index.html", "<script>if (input.value === 'x' || password === 'letmein') go()</script>"),
+         ("index.html", "<script>if (document.getElementById('password').value.trim() === 'letmein') go()</script>"),
+         ("index.html", "<script>if ($('pw').value==='letmein') go()</script>"),
          ("app.py", "import flask\nif request.form['password'] == 'letmein': pass")],
         [("src/a.ts", "if (type === 'password') x()"), ("src/a.ts", "if (password === confirm) x()"),
+         ("src/a.ts", "if (result.pass === 'skipped' || $('pw').value === $('pw2').value) x()"),
          ("src/a.ts", "if (passwordScreen === 'verify') x()"),
          ("src/a.ts", "if (typeof password === 'string') x()"), ("tests/a.ts", "password === 'letmein'")]),
     "secret-key-in-code": (
