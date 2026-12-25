@@ -1,7 +1,7 @@
 {
   "name": "vibe-check",
   "description": "Find the mistakes AI-built apps ship with most, before a stranger does",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {"name": "MD Anwar Nabil Araf"},
   "homepage": "https://github.com/nabilaraf41/vibe-check",
   "license": "MIT"
