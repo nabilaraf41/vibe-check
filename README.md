@@ -51,6 +51,7 @@ The build fails only for "fix now" problems.
 | Passwords and secret keys in the code | `// ... rest of the code` left by the AI |
 | Text glued into SQL | `YOUR_API_KEY` still there |
 | Login tokens read but not verified | |
+| S3 buckets where anyone can upload or delete | |
 
 The score starts at 100. Each kind of serious problem takes 20, each kind to look at takes 5.
 
@@ -59,7 +60,7 @@ If a finding is wrong, add `vibe-check: ignore` in a comment on that line. And p
 ## What it can't do
 
 - **100 doesn't mean safe.** It means these mistakes aren't there. It can't see if user A can open user B's page.
-- It reads JavaScript, TypeScript, Python, SQL and Firebase rules. Other languages are skipped.
+- It reads JavaScript, TypeScript, Python, SQL, Firebase rules and S3 bucket policies. Other languages are skipped.
 - It only sees rules that are in your repo. If you changed them in the Firebase or Supabase website, check there too.
 - For passwords and API keys in old commits, use [secret-sweeper](https://github.com/nabilaraf41/secret-sweeper).
 
