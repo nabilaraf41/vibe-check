@@ -2,6 +2,7 @@
 import argparse
 import ast
 import base64
+import fnmatch
 import json
 import os
 import re
@@ -25,6 +26,9 @@ RULES = {
     "open-policy": (FIX, "Supabase policy lets anyone change data",
         "A policy of (true) means every visitor passes.",
         "Compare with the user instead, like: using (auth.uid() = user_id)."),
+    "public-s3-write": (FIX, "Anyone can upload to or delete from your S3 bucket",
+        "The bucket policy lets every visitor write, so a stranger can fill the bucket, replace files or delete them.",
+        "Remove the public Principal \"*\" from write actions. Let only your own account or signed-in users upload, for example with pre-signed URLs from your server."),
     "secret-in-browser": (FIX, "Secret with a public name",
         "Variables with this prefix are copied into the page, where every visitor can read them.",
         "Remove the public prefix, use the value only on the server, and replace the key, because it may be known."),
@@ -119,6 +123,62 @@ def check_firebase(text):
 def check_firebase_json(text):
     for line, m in each(r'"\.(read|write)"\s*:\s*(?:true|"\s*true\s*")', blank_comments(text)):
         yield line, "open-firebase" if m[1] == "write" else "public-firebase"
+
+
+
+def check_s3(text):
+    """Yield (line, rule) for bucket policies that let everyone write.
+
+    Only a parsed JSON policy counts: a public Principal ("*" or
+    {"AWS": "*"}), Effect Allow, and an action that can write
+    (s3:PutObject, s3:DeleteObject, s3:* ...). Public read-only policies,
+    account-scoped principals, Deny statements and conditions that scope
+    who may call (source account, organisation, IP range ...) are left
+    alone, because a scanner with many false alarms gets ignored.
+    """
+    if '"Principal"' not in text or "s3:" not in text.lower():
+        return
+    try:
+        policy = json.loads(text)
+    except ValueError:
+        return
+    statements = policy.get("Statement") if isinstance(policy, dict) else None
+    if isinstance(statements, dict):
+        statements = [statements]
+    if not isinstance(statements, list):
+        return
+    scoped = ("sourcearn", "sourceaccount", "principalorgid", "principalarn",
+              "principalorgpaths", "sourceip", "sourcevpc", "sourcevpce",
+              "username", "userid", "principaltype")
+    principals = [m.start() for m in re.finditer(r'"Principal"', text)]
+    for index, statement in enumerate(statements):
+        if not isinstance(statement, dict) or "NotPrincipal" in statement or "NotAction" in statement:
+            continue
+        if str(statement.get("Effect", "")).lower() != "allow":
+            continue
+        principal = statement.get("Principal")
+        if isinstance(principal, dict):
+            principal = principal.get("AWS", [])
+        if principal != "*" and "*" not in (principal if isinstance(principal, list) else []):
+            continue
+        actions = statement.get("Action", [])
+        if isinstance(actions, str):
+            actions = [actions]
+        writes = any(
+            isinstance(a, str) and any(
+                fnmatch.fnmatchcase(target, a.lower())
+                for target in ("s3:putobject", "s3:deleteobject"))
+            for a in actions)
+        if not writes:
+            continue
+        condition = statement.get("Condition")
+        if isinstance(condition, dict) and any(
+                key.rsplit(":", 1)[-1].lower() in scoped
+                for test in condition.values() if isinstance(test, dict)
+                for key in test):
+            continue
+        at = principals[index] if index < len(principals) else 0
+        yield text.count("\n", 0, at) + 1, "public-s3-write"
 
 
 def check_supabase(files):
@@ -307,7 +367,7 @@ def scan(root):
         paths = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and ".git" not in p.parts]
     texts = {}
     for p in sorted(set(paths)):
-        kind = p.endswith(JS + (".py", ".sql", ".rules", ".rules.json")) or "/.env" in "/" + p
+        kind = p.endswith(JS + (".py", ".sql", ".rules", ".json")) or "/.env" in "/" + p
         if SKIP.search(p) or not kind:
             continue
         try:
@@ -323,6 +383,8 @@ def scan(root):
         hits = ()
         if p.endswith(".rules.json"):
             hits = check_firebase_json(text)
+        elif p.endswith(".json"):
+            hits = check_s3(text)
         elif p.endswith(".rules"):
             hits = check_firebase(text)
         elif p.endswith(".py"):

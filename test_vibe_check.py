@@ -40,6 +40,17 @@ CASES = {
          ("supabase/a.sql", 'create policy "x" on notes for update using (auth.uid() = user_id);'),
          ("supabase/a.sql", 'create policy "x" on notes for all to service_role using (true);'),
          ("supabase/a.sql", "create policy x on notes for all using (auth.role() = 'service_role') with check (true);")]),
+    "public-s3-write": (
+        [("bucket-policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject", "Resource": "arn:aws:s3:::b/*"}]}'),
+         ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": {"AWS": "*"}, "Action": ["s3:GetObject", "s3:DeleteObject"]}]}'),
+         ("policy.json", '{"Statement": {"Effect": "Allow", "Principal": {"AWS": ["arn:aws:iam::123456789012:root", "*"]}, "Action": "s3:*"}}'),
+         ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject", "Condition": {"StringLike": {"aws:Referer": "https://example.com/*"}}}]}')],
+        [("bucket-policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::b/*"}]}'),
+         ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "s3:PutObject"}]}'),
+         ("policy.json", '{"Statement": [{"Effect": "Deny", "Principal": "*", "Action": "s3:PutObject"}]}'),
+         ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject", "Condition": {"StringEquals": {"aws:SourceAccount": "123456789012"}}}]}'),
+         ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject", "Condition": {"IpAddress": {"aws:SourceIp": "203.0.113.0/24"}}}]}'),
+         ("package.json", '{"name": "app", "scripts": {"put": "s3:PutObject"}}')]),
     "secret-in-browser": (
         [(".env.example", "NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY="), ("src/a.ts", "import.meta.env.VITE_OPENAI_API_KEY"),
          ("src/a.ts", "process.env['REACT_APP_DB_PASSWORD']")],
