@@ -44,7 +44,9 @@ CASES = {
         [("bucket-policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject", "Resource": "arn:aws:s3:::b/*"}]}'),
          ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": {"AWS": "*"}, "Action": ["s3:GetObject", "s3:DeleteObject"]}]}'),
          ("policy.json", '{"Statement": {"Effect": "Allow", "Principal": {"AWS": ["arn:aws:iam::123456789012:root", "*"]}, "Action": "s3:*"}}'),
-         ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject", "Condition": {"StringLike": {"aws:Referer": "https://example.com/*"}}}]}')],
+         ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject", "Condition": {"StringLike": {"aws:Referer": "https://example.com/*"}}}]}'),
+         ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject", "Condition": {"StringNotEquals": {"aws:SourceAccount": "1"}}}]}'),
+         ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject", "Condition": {"IpAddress": {"aws:SourceIp": "0.0.0.0/0"}}}]}')],
         [("bucket-policy.json", '{"Statement": [{"Effect": "Allow", "Principal": "*", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::b/*"}]}'),
          ("policy.json", '{"Statement": [{"Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "s3:PutObject"}]}'),
          ("policy.json", '{"Statement": [{"Effect": "Deny", "Principal": "*", "Action": "s3:PutObject"}]}'),
@@ -159,6 +161,11 @@ class Rules(unittest.TestCase):
     def test_line_numbers_and_ignore(self):
         code = "/* one\ntwo */\nconst a = eval(b)\nconst c = eval(d) // vibe-check: ignore\n"
         self.assertEqual([(f["rule"], f["line"]) for f in self.scan([("a.js", code)])], [("eval", 3)])
+
+    def test_s3_line_after_other_statements(self):
+        policy = {"Statement": [{"Effect": "Deny", "NotPrincipal": "a", "Action": "s3:*"},
+                                {"Effect": "Allow", "Principal": "*", "Action": "s3:PutObject"}]}
+        self.assertEqual([f["line"] for f in self.scan([("policy.json", json.dumps(policy, indent=1))])], [10])
 
     def test_never_prints_a_secret(self):
         key = token("service_role")

@@ -150,9 +150,10 @@ def check_s3(text):
     scoped = ("sourcearn", "sourceaccount", "principalorgid", "principalarn",
               "principalorgpaths", "sourceip", "sourcevpc", "sourcevpce",
               "username", "userid", "principaltype")
-    principals = [m.start() for m in re.finditer(r'"Principal"', text)]
-    for index, statement in enumerate(statements):
-        if not isinstance(statement, dict) or "NotPrincipal" in statement or "NotAction" in statement:
+    principals = (m.start() for m in re.finditer(r'"Principal"', text))
+    for statement in statements:
+        at = next(principals, 0) if isinstance(statement, dict) and "Principal" in statement else 0
+        if not at or "NotAction" in statement:
             continue
         if str(statement.get("Effect", "")).lower() != "allow":
             continue
@@ -174,10 +175,10 @@ def check_s3(text):
         condition = statement.get("Condition")
         if isinstance(condition, dict) and any(
                 key.rsplit(":", 1)[-1].lower() in scoped
-                for test in condition.values() if isinstance(test, dict)
-                for key in test):
+                # "everyone except account X" is still everyone
+                for operator, test in condition.items() if isinstance(test, dict) and "not" not in operator.lower()
+                for key, value in test.items() if "0.0.0.0/0" not in str(value)):
             continue
-        at = principals[index] if index < len(principals) else 0
         yield text.count("\n", 0, at) + 1, "public-s3-write"
 
 
